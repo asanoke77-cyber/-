@@ -5,10 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>来週のシフト作成</title>
   <style>
-    body { font-family: sans-serif; max-width: 480px; margin: 24px auto; padding: 0 16px; }
-    .row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    body { font-family: sans-serif; max-width: 520px; margin: 24px auto; padding: 0 16px; }
+    .row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .day-label { min-width: 72px; }
+    .end-group { display: none; align-items: center; gap: 4px; }
+    .end-group.visible { display: inline-flex; }
     input[type="time"] { padding: 4px; }
-    textarea { width: 100%; height: 140px; margin-top: 12px; font-size: 15px; padding: 8px; }
+    textarea { width: 100%; height: 150px; margin-top: 12px; font-size: 15px; padding: 8px; box-sizing: border-box; }
     button { padding: 8px 14px; font-size: 14px; cursor: pointer; margin-top: 8px; }
   </style>
 </head>
@@ -44,8 +47,12 @@
       date.setDate(startMonday.getDate() + i);
 
       const dayNum = date.getDate();
-      const wName = weekNames[date.getDay()];
-      const defaultTime = date.getDay() === 0 ? "11:00" : "18:00"; // 日曜は11:00例
+      const dayOfWeek = date.getDay(); // 0:日, 6:土
+      const wName = weekNames[dayOfWeek];
+      const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+
+      const defaultStart = isWeekend ? "11:00" : "18:00";
+      const defaultEnd = isWeekend ? "15:00" : "";
 
       const row = document.createElement("div");
       row.className = "row";
@@ -54,25 +61,56 @@
       checkbox.type = "checkbox";
 
       const label = document.createElement("span");
+      label.className = "day-label";
       label.textContent = `${dayNum}日（${wName}）`;
 
-      const timeInput = document.createElement("input");
-      timeInput.type = "time";
-      timeInput.value = defaultTime;
+      const startInput = document.createElement("input");
+      startInput.type = "time";
+      startInput.value = defaultStart;
 
-      checkbox.addEventListener("change", updateOutput);
-      timeInput.addEventListener("input", updateOutput);
+      const endGroup = document.createElement("span");
+      endGroup.className = "end-group";
 
-      row.append(checkbox, label, timeInput);
+      const tilde = document.createElement("span");
+      tilde.textContent = "〜";
+
+      const endInput = document.createElement("input");
+      endInput.type = "time";
+      endInput.value = defaultEnd;
+
+      endGroup.append(tilde, endInput);
+
+      function syncEndGroupVisibility() {
+        if (checkbox.checked && isWeekend) {
+          endGroup.classList.add("visible");
+        } else {
+          endGroup.classList.remove("visible");
+        }
+      }
+
+      checkbox.addEventListener("change", () => {
+        syncEndGroupVisibility();
+        updateOutput();
+      });
+      startInput.addEventListener("input", updateOutput);
+      endInput.addEventListener("input", updateOutput);
+
+      row.append(checkbox, label, startInput, endGroup);
       daysContainer.appendChild(row);
 
-      dayControls.push({ dayNum, checkbox, timeInput });
+      dayControls.push({ dayNum, isWeekend, checkbox, startInput, endInput });
     }
 
     function updateOutput() {
       const lines = dayControls
         .filter(item => item.checkbox.checked)
-        .map(item => `${item.dayNum}日${item.timeInput.value}〜`);
+        .map(item => {
+          const start = item.startInput.value;
+          if (item.isWeekend && item.endInput.value) {
+            return `${item.dayNum}日${start}〜${item.endInput.value}`;
+          }
+          return `${item.dayNum}日${start}〜`;
+        });
 
       output.value = lines.length > 0
         ? `${lines.join("\n")}\nでお願いします🙇`
