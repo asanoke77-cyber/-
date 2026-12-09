@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>来週のシフト作成</title>
+  <style>
+    body { font-family: sans-serif; max-width: 480px; margin: 24px auto; padding: 0 16px; }
+    .row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    input[type="time"] { padding: 4px; }
+    textarea { width: 100%; height: 140px; margin-top: 12px; font-size: 15px; padding: 8px; }
+    button { padding: 8px 14px; font-size: 14px; cursor: pointer; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h2>来週（月〜日）のシフト選択</h2>
+  <div id="days"></div>
+
+  <button id="copyBtn">テキストをコピー</button>
+  <span id="msg"></span>
+
+  <textarea id="output" readonly></textarea>
+
+  <script>
+    // 来週の月曜日を計算（今日が日曜なら翌日、それ以外なら次の月曜）
+    function getNextMonday(baseDate = new Date()) {
+      const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+      const day = d.getDay(); // 0:日, 1:月 ... 6:土
+      const diffToMonday = day === 0 ? 1 : 8 - day;
+      d.setDate(d.getDate() + diffToMonday);
+      return d;
+    }
+
+    const weekNames = ["日", "月", "火", "水", "木", "金", "土"];
+    const startMonday = getNextMonday();
+    const daysContainer = document.getElementById("days");
+    const output = document.getElementById("output");
+    const msg = document.getElementById("msg");
+
+    const dayControls = [];
+
+    for (let i = 0; i < 7; i++) {
+      const date = new Date(startMonday);
+      date.setDate(startMonday.getDate() + i);
+
+      const dayNum = date.getDate();
+      const wName = weekNames[date.getDay()];
+      const defaultTime = date.getDay() === 0 ? "11:00" : "18:00"; // 日曜は11:00例
+
+      const row = document.createElement("div");
+      row.className = "row";
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+
+      const label = document.createElement("span");
+      label.textContent = `${dayNum}日（${wName}）`;
+
+      const timeInput = document.createElement("input");
+      timeInput.type = "time";
+      timeInput.value = defaultTime;
+
+      checkbox.addEventListener("change", updateOutput);
+      timeInput.addEventListener("input", updateOutput);
+
+      row.append(checkbox, label, timeInput);
+      daysContainer.appendChild(row);
+
+      dayControls.push({ dayNum, checkbox, timeInput });
+    }
+
+    function updateOutput() {
+      const lines = dayControls
+        .filter(item => item.checkbox.checked)
+        .map(item => `${item.dayNum}日${item.timeInput.value}〜`);
+
+      output.value = lines.length > 0
+        ? `${lines.join("\n")}\nでお願いします🙇`
+        : "";
+    }
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (!output.value) return;
+      await navigator.clipboard.writeText(output.value);
+      msg.textContent = "コピーしました！";
+      setTimeout(() => (msg.textContent = ""), 2000);
+    });
+  </script>
+</body>
+</html>
